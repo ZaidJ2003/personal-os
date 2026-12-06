@@ -1,0 +1,13 @@
+*
+!package.json
+!package-lock.json
+!apps/
+!apps/web/
+!apps/web/**
+!packages/
+!packages/api-client/
+!packages/api-client/**
+**/.env*
+**/node_modules
+**/dist
+**/*.tsbuildinfo
