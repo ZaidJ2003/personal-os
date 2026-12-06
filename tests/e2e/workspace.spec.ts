@@ -41,3 +41,21 @@ test("renders the workspace and connects to the API and database", async ({ page
   await expect(page.getByRole("button", { name: "Use light theme" })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("installs a standalone shell and shows an offline page without caching workspace data", async ({ page, context }) => {
+  await page.goto("/");
+  const manifest = await page.request.get("/manifest.webmanifest");
+  expect(manifest.ok()).toBe(true);
+  expect(await manifest.json()).toMatchObject({ display: "standalone", start_url: "/" });
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "You’re offline." })).toBeVisible();
+  const paths = await page.evaluate(async () => {
+    const entries = await Promise.all((await caches.keys()).map(async (key) => (await caches.open(key)).keys()));
+    return entries.flat().map(({ url }) => new URL(url).pathname);
+  });
+  expect(paths).toEqual(["/offline.html"]);
+});

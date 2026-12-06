@@ -4,6 +4,10 @@ x-api: &api
   build: ./apps/api
   environment:
     PERSONAL_OS_ENVIRONMENT: local
+    PERSONAL_OS_CLERK_ISSUER: ${PERSONAL_OS_CLERK_ISSUER:-}
+    PERSONAL_OS_CLERK_ALLOWED_SUBJECTS: ${PERSONAL_OS_CLERK_ALLOWED_SUBJECTS:-[]}
+    PERSONAL_OS_OPENAI_API_KEY: ${PERSONAL_OS_OPENAI_API_KEY:-}
+    PERSONAL_OS_VOICE_MONTHLY_CLIPS: ${PERSONAL_OS_VOICE_MONTHLY_CLIPS:-120}
     PERSONAL_OS_DATABASE_URL: postgresql+psycopg://personal_os:${POSTGRES_PASSWORD:-local_personal_os_change_me}@db:5432/personal_os
     PERSONAL_OS_CORS_ORIGINS: '["http://localhost:${WEB_PORT:-5173}","http://127.0.0.1:${WEB_PORT:-5173}"]'
 
@@ -46,6 +50,7 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
     environment:
+      VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY:-}
       VITE_API_URL: "http://127.0.0.1:${API_PORT:-8000}"
     ports:
       - "127.0.0.1:${WEB_PORT:-5173}:5173"

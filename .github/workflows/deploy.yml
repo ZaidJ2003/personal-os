@@ -1,7 +1,12 @@
-name: Deploy synthetic demo
+name: Deploy Personal OS
 
 on:
   workflow_dispatch:
+    inputs:
+      private_workspace:
+        description: Enable Clerk sign-in and the private workspace
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -23,6 +28,8 @@ jobs:
     env:
       VITE_API_URL: ${{ vars.API_URL }}
       WEB_ORIGIN: ${{ vars.WEB_ORIGIN }}
+      PRIVATE_WORKSPACE: ${{ inputs.private_workspace }}
+      VITE_CLERK_PUBLISHABLE_KEY: ${{ inputs.private_workspace && vars.CLERK_PUBLISHABLE_KEY || '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -39,6 +46,10 @@ jobs:
               if (!value || !value.startsWith("https://") || new URL(value).origin !== value) {
                 throw new Error(key + " must be a full HTTPS origin without a trailing slash");
               }
+            }
+            if (process.env.PRIVATE_WORKSPACE === "true" &&
+                !process.env.VITE_CLERK_PUBLISHABLE_KEY?.startsWith("pk_live_")) {
+              throw new Error("A Clerk production publishable key is required for private releases");
             }'
           npm ci
           npm run build
@@ -53,6 +64,8 @@ jobs:
           allowed="$(curl -fsS -D - -o /dev/null -H "Origin: $WEB_ORIGIN" "$VITE_API_URL/health" |
             tr -d '\r' | awk 'tolower($1) == "access-control-allow-origin:" {print $2}')"
           test "$allowed" = "$WEB_ORIGIN"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' "$VITE_API_URL/tasks")"
+          test "$code" = 401
       - name: Publish Cloudflare static assets
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

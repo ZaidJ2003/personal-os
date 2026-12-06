@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 — Unreleased
+
+- Added invite-only Clerk sessions, account-scoped PostgreSQL tasks, and mobile Inbox and Today views.
+- Added a home-screen manifest, icons, and an offline fallback that caches no account data.
+- Added editable voice transcripts with GPT-Transcribe, a 30-second audio limit, and a per-account quota.
+
 ## 0.1.0 — Unreleased
 
 - Added a synthetic Today workspace, responsive navigation, sample Inbox, Calendar and Goals routes, and browser theme preference.

@@ -12,6 +12,8 @@ COPY --from=build /app/.venv .venv
 COPY app app
 COPY migrations migrations
 COPY alembic.ini logging.json ./
-RUN groupadd --system personalos && useradd --system --gid personalos personalos
+RUN apt-get update && apt-get install --no-install-recommends -y ffmpeg \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system personalos && useradd --system --gid personalos personalos
 USER personalos
 CMD ["sh", "-c", "exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port ${PORT:-8000} --no-access-log --log-config logging.json"]

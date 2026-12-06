@@ -1,6 +1,6 @@
 # Personal OS
 
-Personal OS connects long-term goals with daily priorities and commitments. v0.1 is the engineering foundation and a synthetic workspace preview. The Today view shows a focus, three sample priorities, a schedule, and items awaiting review. Priority completion lasts for the current page session. The theme preference stays in the browser.
+Personal OS connects long-term goals with daily priorities and commitments. The synthetic workspace opens by default. The v0.2 private workspace adds an invite-only inbox, a persistent Today list, home-screen installation, and optional voice capture.
 
 [Phase 1 proposal](docs/phase-1.md) · [Decisions](docs/decisions) · [Design research](docs/design.md) · [Deploy and roll back](infrastructure/README.md) · [v0.2 milestone](docs/next-release.md) · [Changelog](CHANGELOG.md)
 
@@ -30,6 +30,22 @@ uv sync --locked
 uv run --locked alembic upgrade head
 uv run --locked uvicorn app.main:create_app --factory --reload --log-config logging.json
 ```
+
+### Enable the private workspace
+
+For Compose, set the variables below in the ignored root `.env`. For host-side development, set the Vite variable in `apps/web/.env` and the API variables in `apps/api/.env`.
+
+| Variable | Value |
+| --- | --- |
+| `VITE_CLERK_PUBLISHABLE_KEY` | Publishable key from your Clerk instance. The frontend opens the sample workspace when the key is empty. |
+| `PERSONAL_OS_CLERK_ISSUER` | The Clerk token's exact HTTPS issuer, without a trailing slash. |
+| `PERSONAL_OS_CLERK_ALLOWED_SUBJECTS` | JSON array of invited Clerk user IDs, for example `["user_example"]`. Configure your Clerk instance for invite-only sign-up as well. |
+| `PERSONAL_OS_OPENAI_API_KEY` | Optional OpenAI API project key for the backend. Keep it out of all Vite variables. |
+| `PERSONAL_OS_VOICE_MONTHLY_CLIPS` | Optional per-user allowance. The default is 120 clips per UTC calendar month. |
+
+Use an exact frontend origin in the API's CORS settings and Clerk setup. After changing the configuration, recreate Compose services so they pick it up. Host-side voice processing requires `ffmpeg` on your PATH. Compose installs it in the API image.
+
+On an HTTPS release, use **Add to Home Screen** from Safari or **Add to home screen → Install** in Chrome. Private data is fetched online. When recording is enabled, Personal OS converts a clip to at most 30 seconds of audio, sends it to OpenAI, and offers a transcript for review before saving. Audio is not stored by Personal OS. Review OpenAI provider data controls before enabling recordings with personal information.
 
 If you change a published port, update any matching host-side database URL, frontend API URL and API CORS origin. The default PostgreSQL host port is 55432. Compose examples use a simple URL-safe local development password.
 
@@ -84,7 +100,7 @@ Set `PERSONAL_OS_SCREENSHOT_DIR` to capture the Today screen during the browser 
 | `.railway`, `infrastructure` | Railway IaC, Cloudflare Wrangler and the deployment runbook |
 | `docs` | Architecture, UX references, release scope and metrics |
 
-Add `apps/mobile` and `packages/shared-types` when they have consumers. Auth, tasks, goals, real calendar data, scheduling, AI, analytics and the PWA all have future release milestones.
+Add `apps/mobile` and `packages/shared-types` when they have consumers. Goals, real calendar data, scheduling, analytics and native clients have future release milestones.
 
 ## Toolchain and review
 
@@ -94,6 +110,6 @@ Start with [the app factory](apps/api/app/main.py) and [status routes](apps/api/
 
 ## Scope and safeguards
 
-Only synthetic data ships in the UI. The database stores the migration revision. The API validates exact CORS origins, returns generic health and readiness responses, and hides generated docs in production. No user sessions, user data models, Google OAuth credentials, or write endpoints exist in this release. Before storing personal data, implement authorization and cross-user tests, configure provider secrets and backup restoration, and review logging and retention. Sentry, product analytics and alerting await a release with operational traffic.
+The sample workspace uses synthetic data. The private API requires a verified Clerk session, matches the token's authorized party against configured origins, limits access to invited IDs and scopes every task query to the verified owner. API responses for private routes disable caching. The offline page contains no account data. Configure provider secrets, test live sign-in, and rehearse a database restore before storing personal data. Structured due-date extraction, calendar synchronization, Sentry and native mobile clients are future work.
 
 Use short-lived `feat/*`, `fix/*`, `refactor/*` or `docs/*` branches, conventional commits, scoped issues and reviewed PRs. Require passing CI before merging. Publish semantic version tags and changelog entries for approved releases. Remote pushes, main merges, purchases and public deployments require approval.

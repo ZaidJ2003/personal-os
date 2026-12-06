@@ -3,8 +3,12 @@ from sqlalchemy import create_engine, pool
 
 from app.core.config import Settings
 from app.core.database import Base
+from app.modules.tasks import models as task_models
+from app.modules.voice import models as voice_models
 
 settings = Settings()
+# Import modules before reading the shared registry.
+assert task_models.Task.metadata is voice_models.VoiceUsage.metadata
 target_metadata = Base.metadata
 
 if context.is_offline_mode():

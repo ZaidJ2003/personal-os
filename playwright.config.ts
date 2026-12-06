@@ -22,7 +22,7 @@ export default defineConfig({
     },
     {
       command: `npm run build && npm run preview -w @personal-os/web -- --host 127.0.0.1 --port ${webPort} --strictPort`,
-      env: { VITE_API_URL: apiURL },
+      env: { VITE_API_URL: apiURL, VITE_CLERK_PUBLISHABLE_KEY: "" },
       url: baseURL,
     },
   ],
