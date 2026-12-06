@@ -1,0 +1,60 @@
+name: Deploy synthetic demo
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: personal-os-production
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    env:
+      VITE_API_URL: ${{ vars.API_URL }}
+      WEB_ORIGIN: ${{ vars.WEB_ORIGIN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Build approved revision for production
+        run: |
+          node --input-type=module -e '
+            for (const key of ["VITE_API_URL", "WEB_ORIGIN"]) {
+              const value = process.env[key];
+              if (!value || !value.startsWith("https://") || new URL(value).origin !== value) {
+                throw new Error(key + " must be a full HTTPS origin without a trailing slash");
+              }
+            }'
+          npm ci
+          npm run build
+      - name: Deploy API and run Railway migration
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: npx --yes --package @railway/cli@5.77.2 railway up apps/api --path-as-root --service api
+      - name: Verify API readiness and production CORS
+        run: |
+          curl -fsS --retry 6 --retry-all-errors --max-time 10 "$VITE_API_URL/ready" |
+            jq -e '.status == "ready"'
+          allowed="$(curl -fsS -D - -o /dev/null -H "Origin: $WEB_ORIGIN" "$VITE_API_URL/health" |
+            tr -d '\r' | awk 'tolower($1) == "access-control-allow-origin:" {print $2}')"
+          test "$allowed" = "$WEB_ORIGIN"
+      - name: Publish Cloudflare static assets
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx wrangler deploy --config infrastructure/wrangler.toml
